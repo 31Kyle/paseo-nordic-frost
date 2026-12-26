@@ -379,30 +379,30 @@ function drawSnowcapMound(
   ctx.save();
   ctx.beginPath();
   if (!alignRight) {
-    // Left sculpted mound: sleek drift hugging top-left corner without crowding pills or text
-    ctx.moveTo(x - 1.5, y + 7.5);
-    ctx.quadraticCurveTo(x - 4, y - 1.5, x + 11, y - peak * 0.72);
-    ctx.bezierCurveTo(x + w * 0.24, y - peak * 1.04, x + w * 0.44, y - peak * 0.46, x + w * 0.62, y - peak * 0.56);
-    ctx.bezierCurveTo(x + w * 0.78, y - peak * 0.62, x + w * 0.90, y - peak * 0.14, x + w, y + 0.5);
-    ctx.quadraticCurveTo(x + w * 0.78, y + 3.4, x + w * 0.56, y + 2.4);
-    ctx.bezierCurveTo(x + w * 0.32, y + 3.8, x + w * 0.12, y + 2.6, x + 3.5, y + 5.2);
-    ctx.quadraticCurveTo(x - 0.5, y + 8.8, x - 1.5, y + 7.5);
+    // Left sculpted mound: thick on the outer-left corner, tapering gently toward center
+    ctx.moveTo(x - 2, y + 10);
+    ctx.quadraticCurveTo(x - 5, y - 2, x + 12, y - peak * 0.78);
+    ctx.bezierCurveTo(x + w * 0.24, y - peak * 1.12, x + w * 0.44, y - peak * 0.48, x + w * 0.62, y - peak * 0.62);
+    ctx.bezierCurveTo(x + w * 0.78, y - peak * 0.72, x + w * 0.90, y - peak * 0.16, x + w, y + 1);
+    ctx.quadraticCurveTo(x + w * 0.78, y + 4.5, x + w * 0.56, y + 3.2);
+    ctx.bezierCurveTo(x + w * 0.32, y + 5.2, x + w * 0.12, y + 3.6, x + 4, y + 7.5);
+    ctx.quadraticCurveTo(x - 1, y + 12, x - 2, y + 10);
   } else {
     // Right sculpted mound: gentle drift rising cleanly over the top-right corner
-    ctx.moveTo(x + w + 1.5, y + 7.5);
-    ctx.quadraticCurveTo(x + w + 4, y - 1.5, x + w - 11, y - peak * 0.72);
+    ctx.moveTo(x + w + 2, y + 10);
+    ctx.quadraticCurveTo(x + w + 5, y - 2, x + w - 12, y - peak * 0.78);
     ctx.bezierCurveTo(
       x + w - w * 0.26,
-      y - peak * 1.04,
+      y - peak * 1.12,
       x + w - w * 0.46,
-      y - peak * 0.40,
+      y - peak * 0.42,
       x + w - w * 0.66,
-      y - peak * 0.52,
+      y - peak * 0.58,
     );
-    ctx.bezierCurveTo(x + w - w * 0.82, y - peak * 0.60, x + w - w * 0.92, y - peak * 0.12, x, y + 0.5);
-    ctx.quadraticCurveTo(x + w * 0.22, y + 3.4, x + w * 0.44, y + 2.4);
-    ctx.bezierCurveTo(x + w * 0.68, y + 3.8, x + w * 0.88, y + 2.6, x + w - 3.5, y + 5.2);
-    ctx.quadraticCurveTo(x + w + 0.5, y + 8.8, x + w + 1.5, y + 7.5);
+    ctx.bezierCurveTo(x + w - w * 0.82, y - peak * 0.68, x + w - w * 0.92, y - peak * 0.14, x, y + 1);
+    ctx.quadraticCurveTo(x + w * 0.22, y + 4.5, x + w * 0.44, y + 3.2);
+    ctx.bezierCurveTo(x + w * 0.68, y + 5.0, x + w * 0.88, y + 3.5, x + w - 4, y + 7.5);
+    ctx.quadraticCurveTo(x + w + 1, y + 12, x + w + 2, y + 10);
   }
   ctx.closePath();
 
@@ -415,6 +415,11 @@ function drawSnowcapMound(
   ctx.lineWidth = 0.85;
   ctx.stroke();
   ctx.restore();
+}
+
+// Delicate frost crystal star rising gently off the left upper corner of the composer
+function drawTinyEdgeCrystal(ctx: DomCtx2D, x: number, y: number, r: number, alpha: number): void {
+  drawCrystal(ctx, x, y, r, -0.35, alpha);
 }
 
 class NordicFrostController {
@@ -512,11 +517,11 @@ class NordicFrostController {
     }));
 
     this.glints = Array.from({ length: 16 }, (_, i) => ({
-      u: i < 8 ? rand(0.02, 0.28) : rand(0.73, 0.98),
-      yOff: rand(-1.5, 2.5),
+      u: i < 8 ? rand(0.02, 0.34) : rand(0.68, 0.98),
+      yOff: rand(-2, 4),
       phase: rand(0, Math.PI * 2),
       speed: rand(0.9, 1.8),
-      r: rand(2.8, 5.4),
+      r: rand(3.2, 6.2),
     }));
 
     this.landing = Array.from({ length: 16 }, () => ({
@@ -994,33 +999,39 @@ class NordicFrostController {
 
       // Clip interior frost corners neatly inside rounded rect
       front.clip();
-      const fernScale = clamp(height / 142, 0.55, 0.86);
-      drawCornerFernFrost(front, left - 2, top + 5, 1, fernScale, 0.56);
-      drawCornerFernFrost(front, right + 2, top + 5, -1, fernScale, 0.56);
+      const fernScale = clamp(height / 115, 0.65, 1.08);
+      drawCornerFernFrost(front, left - 2, top + 6, 1, fernScale, 0.75);
+      drawCornerFernFrost(front, right + 2, top + 6, -1, fernScale, 0.72);
       // Very faint frosted glass vignette in upper corners
-      const leftFrost = front.createRadialGradient(left + 12, top + 12, 4, left + 12, top + 12, 64);
-      leftFrost.addColorStop(0, "rgba(205, 235, 252, 0.13)");
+      const leftFrost = front.createRadialGradient(left + 12, top + 12, 4, left + 12, top + 12, 74);
+      leftFrost.addColorStop(0, "rgba(205, 235, 252, 0.16)");
       leftFrost.addColorStop(1, "rgba(205, 235, 252, 0)");
       front.fillStyle = leftFrost;
       front.beginPath();
-      front.arc(left + 12, top + 12, 64, 0, Math.PI * 2);
+      front.arc(left + 12, top + 12, 74, 0, Math.PI * 2);
       front.fill();
 
-      const rightFrost = front.createRadialGradient(right - 12, top + 12, 4, right - 12, top + 12, 64);
-      rightFrost.addColorStop(0, "rgba(205, 235, 252, 0.13)");
+      const rightFrost = front.createRadialGradient(right - 12, top + 12, 4, right - 12, top + 12, 74);
+      rightFrost.addColorStop(0, "rgba(205, 235, 252, 0.16)");
       rightFrost.addColorStop(1, "rgba(205, 235, 252, 0)");
       front.fillStyle = rightFrost;
       front.beginPath();
-      front.arc(right - 12, top + 12, 64, 0, Math.PI * 2);
+      front.arc(right - 12, top + 12, 74, 0, Math.PI * 2);
       front.fill();
       front.restore();
 
-      // Sculpted slim top snowcap mounds (proportionally scaled to keep pills & text crisp)
-      const leftMoundW = clamp(width * 0.30, 76, 220);
-      const rightMoundW = clamp(width * 0.28, 72, 200);
-      const peak = clamp(height * 0.085, 6, 9.5);
+      // Sculpted top snowcap mounds (proportionally scaled to composer width)
+      const leftMoundW = clamp(width * 0.36, 90, 260);
+      const rightMoundW = clamp(width * 0.30, 80, 220);
+      const peak = clamp(height * 0.13, 9, 14);
       drawSnowcapMound(front, left, top, leftMoundW, peak, false);
       drawSnowcapMound(front, right - rightMoundW, top, rightMoundW, peak * 0.94, true);
+
+      // Tiny decorative crystal rising beside left snowcap if headroom exists
+      if (top > 72) {
+        drawTinyEdgeCrystal(front, left + Math.min(48, width * 0.08), top - peak - 6, 9.5, 0.68);
+        drawTinyEdgeCrystal(front, left + Math.min(72, width * 0.12), top - peak * 0.85 - 2, 5.2, 0.45);
+      }
 
       // Warm breathing hearth halo around detected Send button
       if (c.sendCenter) {
