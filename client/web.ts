@@ -68,7 +68,8 @@ interface DomCtx2D {
   ellipse(x: number, y: number, rx: number, ry: number, rot: number, start: number, end: number): void;
   stroke(): void;
   fill(): void;
-  clip(): void;
+  clip(fillRule?: "nonzero" | "evenodd"): void;
+  rect(x: number, y: number, w: number, h: number): void;
   createRadialGradient(x0: number, y0: number, r0: number, x1: number, y1: number, r1: number): DomGradient;
   createLinearGradient(x0: number, y0: number, x1: number, y1: number): DomGradient;
   fillStyle: string | DomGradient;
@@ -215,6 +216,7 @@ interface ComposerSnapshot {
   radius: number;
   sendCenter: { x: number; y: number } | null;
   isTextComposer: boolean;
+  pillRects: DomRect[];
 }
 
 const BACK_CANVAS_ID = "nfc-frost-composer-canvas";
@@ -321,40 +323,47 @@ function drawSparkle(ctx: DomCtx2D, x: number, y: number, r: number, alpha: numb
   ctx.restore();
 }
 
-// Delicate fern-like frost etching tucked inside upper composer corners
-function drawCornerFernFrost(ctx: DomCtx2D, x: number, y: number, flipX: number, scale: number, alpha: number): void {
+// Feathered crystalline fern-snowflake peeking out from behind the top-left snowcap corner
+function drawFeatheredSnowflake(ctx: DomCtx2D, x: number, y: number, r: number, alpha: number): void {
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(flipX * scale, scale);
+  ctx.rotate(-0.18);
   ctx.globalAlpha = alpha;
-  ctx.strokeStyle = "rgba(210, 236, 252, 0.58)";
+
+  const halo = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 1.15);
+  halo.addColorStop(0, "rgba(210, 238, 255, 0.34)");
+  halo.addColorStop(1, "rgba(170, 214, 245, 0)");
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = "rgba(224, 244, 255, 0.90)";
   ctx.lineCap = "round";
-
-  const fronds: readonly { ang: number; len: number; sub: number }[] = [
-    { ang: 0.32, len: 34, sub: 4 },
-    { ang: 0.72, len: 42, sub: 5 },
-    { ang: 1.12, len: 30, sub: 4 },
-    { ang: 1.48, len: 22, sub: 3 },
-  ];
-
-  for (const fr of fronds) {
+  for (let k = 0; k < 6; k++) {
     ctx.save();
-    ctx.rotate(fr.ang);
-    ctx.lineWidth = 1.0;
+    ctx.rotate((k * Math.PI) / 3);
+    ctx.lineWidth = 1.25;
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(fr.len, 0);
+    ctx.lineTo(r, 0);
     ctx.stroke();
 
-    ctx.lineWidth = 0.72;
-    for (let i = 1; i <= fr.sub; i++) {
-      const px = (fr.len * i) / (fr.sub + 0.8);
-      const sl = (1 - i / (fr.sub + 2.4)) * 10.5;
+    const branches: readonly [number, number][] = [
+      [0.34, 0.24],
+      [0.54, 0.34],
+      [0.72, 0.26],
+      [0.86, 0.14],
+    ];
+    ctx.lineWidth = 0.85;
+    for (const [pos, len] of branches) {
+      const bx = r * pos;
+      const bl = r * len;
       ctx.beginPath();
-      ctx.moveTo(px, 0);
-      ctx.lineTo(px + sl * 0.65, -sl * 0.72);
-      ctx.moveTo(px, 0);
-      ctx.lineTo(px + sl * 0.65, sl * 0.72);
+      ctx.moveTo(bx, 0);
+      ctx.lineTo(bx + bl * 0.56, -bl * 0.72);
+      ctx.moveTo(bx, 0);
+      ctx.lineTo(bx + bl * 0.56, bl * 0.72);
       ctx.stroke();
     }
     ctx.restore();
@@ -362,64 +371,290 @@ function drawCornerFernFrost(ctx: DomCtx2D, x: number, y: number, flipX: number,
   ctx.restore();
 }
 
-// Sculpted undulating snowcap mound drawn along the composer's top edge
+// Delicate fern-like frost etching tucked inside composer corners
+function drawCornerFernFrost(
+  ctx: DomCtx2D,
+  x: number,
+  y: number,
+  flipX: number,
+  flipY: number,
+  scale: number,
+  alpha: number,
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(flipX * scale, flipY * scale);
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = "rgba(210, 236, 252, 0.62)";
+  ctx.lineCap = "round";
+
+  const fronds: readonly { ang: number; len: number; sub: number }[] = [
+    { ang: 0.28, len: 38, sub: 5 },
+    { ang: 0.66, len: 46, sub: 5 },
+    { ang: 1.06, len: 34, sub: 4 },
+    { ang: 1.44, len: 24, sub: 3 },
+  ];
+
+  for (const fr of fronds) {
+    ctx.save();
+    ctx.rotate(fr.ang);
+    ctx.lineWidth = 1.05;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(fr.len, 0);
+    ctx.stroke();
+
+    ctx.lineWidth = 0.72;
+    for (let i = 1; i <= fr.sub; i++) {
+      const px = (fr.len * i) / (fr.sub + 0.7);
+      const sl = (1 - i / (fr.sub + 2.3)) * 11;
+      ctx.beginPath();
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px + sl * 0.64, -sl * 0.72);
+      ctx.moveTo(px, 0);
+      ctx.lineTo(px + sl * 0.64, sl * 0.72);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// 3D-shaded billowy snowcap mound with plump rounded outer-corner overhang
 function drawSnowcapMound(
   ctx: DomCtx2D,
   x: number,
   y: number,
   w: number,
   peak: number,
+  drip: number,
   alignRight: boolean,
 ): void {
-  const grad = ctx.createLinearGradient(0, y - peak, 0, y + 6);
-  grad.addColorStop(0, "rgba(246, 252, 255, 0.98)");
-  grad.addColorStop(0.55, "rgba(216, 236, 249, 0.95)");
-  grad.addColorStop(1, "rgba(155, 198, 224, 0.88)");
+  const buildPath = (offsetY: number) => {
+    ctx.beginPath();
+    if (!alignRight) {
+      // Plump rounded teardrop drip hugging the left outer wall
+      ctx.moveTo(x - 1.5, y + drip + offsetY);
+      ctx.bezierCurveTo(
+        x - 6.2,
+        y + drip * 0.92 + offsetY,
+        x - 7.8,
+        y + drip * 0.32 + offsetY,
+        x - 6.2,
+        y + 1 + offsetY,
+      );
+      // Billowy double-hill snow crest staying strictly <= peak * 1.0 so pills never slice it flat
+      ctx.bezierCurveTo(
+        x - 4.5,
+        y - peak * 0.88 + offsetY,
+        x + w * 0.08,
+        y - peak * 1.04 + offsetY,
+        x + w * 0.22,
+        y - peak * 0.84 + offsetY,
+      );
+      ctx.bezierCurveTo(
+        x + w * 0.32,
+        y - peak * 0.62 + offsetY,
+        x + w * 0.38,
+        y - peak * 0.32 + offsetY,
+        x + w * 0.48,
+        y - peak * 0.44 + offsetY,
+      );
+      ctx.bezierCurveTo(
+        x + w * 0.58,
+        y - peak * 0.62 + offsetY,
+        x + w * 0.68,
+        y - peak * 0.96 + offsetY,
+        x + w * 0.80,
+        y - peak * 0.72 + offsetY,
+      );
+      ctx.bezierCurveTo(
+        x + w * 0.89,
+        y - peak * 0.48 + offsetY,
+        x + w * 0.96,
+        y - peak * 0.26 + offsetY,
+        x + w,
+        y - 0.5 + offsetY,
+      );
+      ctx.quadraticCurveTo(x + w + 3, y + 2.2 + offsetY, x + w - 2, y + 3.0 + offsetY);
+      // Gently wavy underside hugging the rim without dropping over placeholder text
+      ctx.bezierCurveTo(
+        x + w * 0.78,
+        y + 4.4 + offsetY,
+        x + w * 0.60,
+        y + 2.4 + offsetY,
+        x + w * 0.44,
+        y + 4.0 + offsetY,
+      );
+      ctx.bezierCurveTo(
+        x + w * 0.28,
+        y + 5.6 + offsetY,
+        x + 12,
+        y + 2.8 + offsetY,
+        x + 4.5,
+        y + 9 + offsetY,
+      );
+      ctx.bezierCurveTo(
+        x + 1.5,
+        y + 13 + offsetY,
+        x + 3.2,
+        y + drip * 0.88 + offsetY,
+        x - 1.5,
+        y + drip + offsetY,
+      );
+    } else {
+      // Plump rounded teardrop drip hugging the right outer wall
+      ctx.moveTo(x + w + 1.5, y + drip + offsetY);
+      ctx.bezierCurveTo(
+        x + w + 6.2,
+        y + drip * 0.92 + offsetY,
+        x + w + 7.8,
+        y + drip * 0.32 + offsetY,
+        x + w + 6.2,
+        y + 1 + offsetY,
+      );
+      // Billowy double-hill snow crest mirrored on the right
+      ctx.bezierCurveTo(
+        x + w + 4.5,
+        y - peak * 0.88 + offsetY,
+        x + w - w * 0.08,
+        y - peak * 1.04 + offsetY,
+        x + w - w * 0.22,
+        y - peak * 0.82 + offsetY,
+      );
+      ctx.bezierCurveTo(
+        x + w - w * 0.32,
+        y - peak * 0.56 + offsetY,
+        x + w - w * 0.40,
+        y - peak * 0.28 + offsetY,
+        x + w - w * 0.50,
+        y - peak * 0.46 + offsetY,
+      );
+      ctx.bezierCurveTo(
+        x + w - w * 0.60,
+        y - peak * 0.66 + offsetY,
+        x + w - w * 0.70,
+        y - peak * 0.96 + offsetY,
+        x + w - w * 0.82,
+        y - peak * 0.68 + offsetY,
+      );
+      ctx.bezierCurveTo(
+        x + w - w * 0.90,
+        y - peak * 0.44 + offsetY,
+        x + w - w * 0.96,
+        y - peak * 0.22 + offsetY,
+        x,
+        y - 0.5 + offsetY,
+      );
+      ctx.quadraticCurveTo(x - 3, y + 2.2 + offsetY, x + 2, y + 3.0 + offsetY);
+      ctx.bezierCurveTo(
+        x + w * 0.22,
+        y + 4.4 + offsetY,
+        x + w * 0.40,
+        y + 2.4 + offsetY,
+        x + w * 0.56,
+        y + 4.0 + offsetY,
+      );
+      ctx.bezierCurveTo(
+        x + w * 0.72,
+        y + 5.6 + offsetY,
+        x + w - 12,
+        y + 2.8 + offsetY,
+        x + w - 4.5,
+        y + 9 + offsetY,
+      );
+      ctx.bezierCurveTo(
+        x + w - 1.5,
+        y + 13 + offsetY,
+        x + w - 3.2,
+        y + drip * 0.88 + offsetY,
+        x + w + 1.5,
+        y + drip + offsetY,
+      );
+    }
+    ctx.closePath();
+  };
+
+  // Soft contact shadow directly underneath the snow overhang
+  ctx.save();
+  buildPath(2.4);
+  ctx.fillStyle = "rgba(4, 10, 18, 0.52)";
+  ctx.fill();
+  ctx.restore();
+
+  // Main 3D shaded snow volume
+  const grad = ctx.createLinearGradient(0, y - peak * 1.05, 0, y + 10);
+  grad.addColorStop(0.0, "rgba(252, 254, 255, 1.0)");
+  grad.addColorStop(0.40, "rgba(232, 245, 252, 0.98)");
+  grad.addColorStop(0.76, "rgba(178, 210, 232, 0.95)");
+  grad.addColorStop(1.0, "rgba(122, 162, 194, 0.92)");
 
   ctx.save();
-  ctx.beginPath();
-  if (!alignRight) {
-    // Left sculpted mound: thick on the outer-left corner, tapering gently toward center
-    ctx.moveTo(x - 2, y + 10);
-    ctx.quadraticCurveTo(x - 5, y - 2, x + 12, y - peak * 0.78);
-    ctx.bezierCurveTo(x + w * 0.24, y - peak * 1.12, x + w * 0.44, y - peak * 0.48, x + w * 0.62, y - peak * 0.62);
-    ctx.bezierCurveTo(x + w * 0.78, y - peak * 0.72, x + w * 0.90, y - peak * 0.16, x + w, y + 1);
-    ctx.quadraticCurveTo(x + w * 0.78, y + 4.5, x + w * 0.56, y + 3.2);
-    ctx.bezierCurveTo(x + w * 0.32, y + 5.2, x + w * 0.12, y + 3.6, x + 4, y + 7.5);
-    ctx.quadraticCurveTo(x - 1, y + 12, x - 2, y + 10);
-  } else {
-    // Right sculpted mound: gentle drift rising cleanly over the top-right corner
-    ctx.moveTo(x + w + 2, y + 10);
-    ctx.quadraticCurveTo(x + w + 5, y - 2, x + w - 12, y - peak * 0.78);
-    ctx.bezierCurveTo(
-      x + w - w * 0.26,
-      y - peak * 1.12,
-      x + w - w * 0.46,
-      y - peak * 0.42,
-      x + w - w * 0.66,
-      y - peak * 0.58,
-    );
-    ctx.bezierCurveTo(x + w - w * 0.82, y - peak * 0.68, x + w - w * 0.92, y - peak * 0.14, x, y + 1);
-    ctx.quadraticCurveTo(x + w * 0.22, y + 4.5, x + w * 0.44, y + 3.2);
-    ctx.bezierCurveTo(x + w * 0.68, y + 5.0, x + w * 0.88, y + 3.5, x + w - 4, y + 7.5);
-    ctx.quadraticCurveTo(x + w + 1, y + 12, x + w + 2, y + 10);
-  }
-  ctx.closePath();
-
-  // Soft underside shadow so the snowcap rests naturally on the icy rim
+  buildPath(0);
   ctx.fillStyle = grad;
   ctx.fill();
 
-  // Crisp top highlight sheen
-  ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
-  ctx.lineWidth = 0.85;
+  // Crisp bright icy highlight clipped softly inside the snow silhouette
+  ctx.clip();
+  buildPath(1.1);
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.94)";
+  ctx.lineWidth = 2.0;
   ctx.stroke();
+
+  // Cool blue ambient shading band along the underside overhang
+  const underGrad = ctx.createLinearGradient(0, y - 1, 0, y + drip);
+  underGrad.addColorStop(0, "rgba(115, 156, 192, 0)");
+  underGrad.addColorStop(0.30, "rgba(102, 146, 184, 0.36)");
+  underGrad.addColorStop(1, "rgba(88, 132, 172, 0.48)");
+  ctx.fillStyle = underGrad;
+  ctx.rect(x - 10, y - 1, w + 20, drip + 8);
+  ctx.fill();
   ctx.restore();
 }
 
-// Delicate frost crystal star rising gently off the left upper corner of the composer
-function drawTinyEdgeCrystal(ctx: DomCtx2D, x: number, y: number, r: number, alpha: number): void {
-  drawCrystal(ctx, x, y, r, -0.35, alpha);
+// Graceful gossamer wind-mist ribbon curling above the right side of the composer
+function drawWindRibbon(
+  ctx: DomCtx2D,
+  originX: number,
+  originY: number,
+  spanX: number,
+  phase: number,
+): void {
+  const pulse = 0.72 + 0.28 * Math.sin(phase * 0.9);
+  const drawStrand = (yOff: number, width: number, alpha: number) => {
+    const grad = ctx.createLinearGradient(originX, originY, originX + spanX, originY - 38);
+    grad.addColorStop(0.0, "rgba(170, 216, 245, 0)");
+    grad.addColorStop(0.28, `rgba(195, 230, 252, ${alpha * pulse})`);
+    grad.addColorStop(0.72, `rgba(218, 242, 255, ${alpha * 1.15 * pulse})`);
+    grad.addColorStop(1.0, "rgba(180, 224, 248, 0)");
+    ctx.save();
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(originX, originY + yOff);
+    ctx.bezierCurveTo(
+      originX + spanX * 0.34,
+      originY - 26 + yOff,
+      originX + spanX * 0.66,
+      originY + 8 + yOff,
+      originX + spanX * 0.88,
+      originY - 26 + yOff * 0.4,
+    );
+    ctx.bezierCurveTo(
+      originX + spanX * 1.02,
+      originY - 46 + yOff * 0.2,
+      originX + spanX * 0.74,
+      originY - 62,
+      originX + spanX * 0.71,
+      originY - 40,
+    );
+    ctx.stroke();
+    ctx.restore();
+  };
+  drawStrand(0, 5.5, 0.08);
+  drawStrand(-1, 2.1, 0.20);
+  drawStrand(3.5, 1.3, 0.14);
 }
 
 class NordicFrostController {
@@ -898,11 +1133,26 @@ class NordicFrostController {
           }
         }
       }
+      // Detect pill buttons sitting directly above the composer (e.g. "1/4 项任务", "3 个子智能体")
+      const pillRects: DomRect[] = [];
+      const allBtns = doc.querySelectorAll('button, [role="button"]');
+      for (let j = 0; j < allBtns.length; j++) {
+        const b = allBtns[j];
+        const br = b.getBoundingClientRect();
+        if (br.width < 22 || br.height < 14 || br.height > 44) continue;
+        const overlapsX = br.right >= rect.left - 20 && br.left <= rect.right + 20;
+        const justAbove = br.bottom >= rect.top - 52 && br.bottom <= rect.top + 3 && br.top >= rect.top - 64;
+        if (overlapsX && justAbove) {
+          pillRects.push(br);
+        }
+      }
+
       found.push({
         rect,
         radius: clamp(parseFloat(st.borderTopLeftRadius) || 14, 8, 24),
         sendCenter,
         isTextComposer: hasEditor,
+        pillRects,
       });
     }
     this.composers = found;
@@ -977,61 +1227,121 @@ class NordicFrostController {
       const { left, top, right, width, height } = c.rect;
       const r = c.radius;
 
+      // Compute safe upward snowcap rise independently for left/right mounds so pills above stay 100% clear
+      const leftMoundW = clamp(width * 0.39, 100, 290);
+      const rightMoundW = clamp(width * 0.30, 82, 235);
+      const fullLeftPeak = clamp(height * 0.145, 11, 17);
+      const fullRightPeak = clamp(height * 0.15, 12, 18);
+
+      let leftMaxRise = fullLeftPeak;
+      let rightMaxRise = fullRightPeak;
+      for (const p of c.pillRects) {
+        const gap = Math.max(0, top - p.bottom);
+        // Leave crisp 3px breathing space below any pill button above the snowcap
+        const allowed = Math.max(4, gap - 3.5);
+        if (p.left < left + leftMoundW + 8 && p.right > left - 10) {
+          leftMaxRise = Math.min(leftMaxRise, allowed);
+        }
+        if (p.right > right - rightMoundW - 8 && p.left < right + 10) {
+          rightMaxRise = Math.min(rightMaxRise, allowed);
+        }
+      }
+      const leftPeak = Math.min(fullLeftPeak, leftMaxRise);
+      const rightPeak = Math.min(fullRightPeak, rightMaxRise);
+      const drip = clamp(height * 0.28, 22, 34);
+
       // Subtle icy halo behind the composer card
       back.save();
-      roundedRectPath(back, left - 2, top - 2, width + 4, height + 4, r + 2);
-      back.strokeStyle = "rgba(185, 224, 248, 0.24)";
-      back.lineWidth = 4;
+      roundedRectPath(back, left - 2.5, top - 2.5, width + 5, height + 5, r + 2.5);
+      back.strokeStyle = "rgba(185, 224, 248, 0.28)";
+      back.lineWidth = 5;
       back.stroke();
       back.restore();
 
-      // Etched crystalline border rim on top edge
+      // Etched frosted glass border rim wrapping all 4 sides
       front.save();
       roundedRectPath(front, left, top, width, height, r);
       const rimGrad = front.createLinearGradient(0, top, 0, top + height);
-      rimGrad.addColorStop(0, "rgba(222, 244, 255, 0.72)");
-      rimGrad.addColorStop(0.28, "rgba(162, 206, 232, 0.36)");
-      rimGrad.addColorStop(0.85, "rgba(148, 198, 228, 0.26)");
-      rimGrad.addColorStop(1, "rgba(195, 230, 248, 0.44)");
+      rimGrad.addColorStop(0.0, "rgba(232, 247, 255, 0.86)");
+      rimGrad.addColorStop(0.24, "rgba(176, 216, 240, 0.50)");
+      rimGrad.addColorStop(0.76, "rgba(154, 200, 228, 0.44)");
+      rimGrad.addColorStop(1.0, "rgba(214, 238, 252, 0.72)");
       front.strokeStyle = rimGrad;
-      front.lineWidth = 1.4;
+      front.lineWidth = 1.65;
       front.stroke();
 
-      // Clip interior frost corners neatly inside rounded rect
+      // Clip interior frost mist & corner fern etchings neatly inside the rounded composer frame
       front.clip();
-      const fernScale = clamp(height / 115, 0.65, 1.08);
-      drawCornerFernFrost(front, left - 2, top + 6, 1, fernScale, 0.75);
-      drawCornerFernFrost(front, right + 2, top + 6, -1, fernScale, 0.72);
-      // Very faint frosted glass vignette in upper corners
-      const leftFrost = front.createRadialGradient(left + 12, top + 12, 4, left + 12, top + 12, 74);
-      leftFrost.addColorStop(0, "rgba(205, 235, 252, 0.16)");
-      leftFrost.addColorStop(1, "rgba(205, 235, 252, 0)");
-      front.fillStyle = leftFrost;
-      front.beginPath();
-      front.arc(left + 12, top + 12, 74, 0, Math.PI * 2);
+      const topMist = front.createLinearGradient(0, top, 0, top + 28);
+      topMist.addColorStop(0, "rgba(210, 238, 255, 0.24)");
+      topMist.addColorStop(1, "rgba(210, 238, 255, 0)");
+      front.fillStyle = topMist;
+      front.rect(left, top, width, 28);
       front.fill();
 
-      const rightFrost = front.createRadialGradient(right - 12, top + 12, 4, right - 12, top + 12, 74);
-      rightFrost.addColorStop(0, "rgba(205, 235, 252, 0.16)");
-      rightFrost.addColorStop(1, "rgba(205, 235, 252, 0)");
-      front.fillStyle = rightFrost;
-      front.beginPath();
-      front.arc(right - 12, top + 12, 74, 0, Math.PI * 2);
+      const botMist = front.createLinearGradient(0, top + height - 20, 0, top + height);
+      botMist.addColorStop(0, "rgba(195, 228, 248, 0)");
+      botMist.addColorStop(1, "rgba(205, 234, 252, 0.22)");
+      front.fillStyle = botMist;
+      front.rect(left, top + height - 20, width, 20);
       front.fill();
+
+      const leftMist = front.createLinearGradient(left, 0, left + 22, 0);
+      leftMist.addColorStop(0, "rgba(205, 234, 252, 0.20)");
+      leftMist.addColorStop(1, "rgba(205, 234, 252, 0)");
+      front.fillStyle = leftMist;
+      front.rect(left, top, 22, height);
+      front.fill();
+
+      const rightMist = front.createLinearGradient(right - 22, 0, right, 0);
+      rightMist.addColorStop(0, "rgba(205, 234, 252, 0)");
+      rightMist.addColorStop(1, "rgba(205, 234, 252, 0.20)");
+      front.fillStyle = rightMist;
+      front.rect(right - 22, top, 22, height);
+      front.fill();
+
+      const fernScale = clamp(height / 112, 0.68, 1.05);
+      // Upper left & right feathery fern frost
+      drawCornerFernFrost(front, left - 2, top + 8, 1, 1, fernScale, 0.78);
+      drawCornerFernFrost(front, right + 2, top + 8, -1, 1, fernScale * 1.04, 0.80);
+      // Subtle bottom left & right rime tufts matching reference glass corners
+      drawCornerFernFrost(front, left - 2, top + height - 2, 1, -1, fernScale * 0.56, 0.42);
+      drawCornerFernFrost(front, right + 2, top + height - 2, -1, -1, fernScale * 0.56, 0.42);
       front.restore();
 
-      // Sculpted top snowcap mounds (proportionally scaled to composer width)
-      const leftMoundW = clamp(width * 0.36, 90, 260);
-      const rightMoundW = clamp(width * 0.30, 80, 220);
-      const peak = clamp(height * 0.13, 9, 14);
-      drawSnowcapMound(front, left, top, leftMoundW, peak, false);
-      drawSnowcapMound(front, right - rightMoundW, top, rightMoundW, peak * 0.94, true);
+      // Apply even-odd exclusion clip around any detected pill buttons so NO upward crystal/snow/ribbon overlaps them
+      const applyPillExclusion = (targetCtx: DomCtx2D) => {
+        if (c.pillRects.length === 0) return;
+        targetCtx.beginPath();
+        targetCtx.rect(0, 0, this.width, this.height);
+        for (const p of c.pillRects) {
+          targetCtx.rect(p.left - 3, p.top - 3, p.width + 6, p.height + 6);
+        }
+        targetCtx.clip("evenodd");
+      };
 
-      // Tiny decorative crystal rising beside left snowcap if headroom exists
+      // Feathered snowflake peeking out cleanly on the outer top-left shoulder (clear of pill row!)
       if (top > 72) {
-        drawTinyEdgeCrystal(front, left + Math.min(48, width * 0.08), top - peak - 6, 9.5, 0.68);
-        drawTinyEdgeCrystal(front, left + Math.min(72, width * 0.12), top - peak * 0.85 - 2, 5.2, 0.45);
+        front.save();
+        applyPillExclusion(front);
+        const hasLeftPills = c.pillRects.some((p) => p.left < left + leftMoundW + 8 && p.right > left - 10);
+        const sfX = hasLeftPills ? left - 24 : left + 18;
+        const sfY = hasLeftPills ? top - 10 : top - leftPeak - 6;
+        drawFeatheredSnowflake(front, sfX, sfY, 22, 0.78);
+        if (hasLeftPills) {
+          drawCrystal(front, left - 12, top - 40, 5.2, 0.25, 0.46);
+        } else {
+          drawCrystal(front, left + Math.min(72, width * 0.11), top - leftPeak - 14, 5.2, 0.25, 0.48);
+        }
+        front.restore();
       }
+
+      // 3D-shaded sculpted snowcap mounds (wrapping down both outer corners, clipped clean of pills)
+      front.save();
+      applyPillExclusion(front);
+      drawSnowcapMound(front, left, top, leftMoundW, leftPeak, drip, false);
+      drawSnowcapMound(front, right - rightMoundW, top, rightMoundW, rightPeak, drip * 0.94, true);
+      front.restore();
 
       // Warm breathing hearth halo around detected Send button
       if (c.sendCenter) {
@@ -1055,20 +1365,28 @@ class NordicFrostController {
         front.restore();
       }
 
-      // Shimmering snowcap sparkles
+      // Shimmering snowcap sparkles along the crests
+      front.save();
+      applyPillExclusion(front);
       for (const gl of this.glints) {
         const v = reduced ? 0.5 : Math.sin(this.time * gl.speed + gl.phase);
-        if (v > 0.36) {
-          const k = (v - 0.36) / 0.64;
-          drawSparkle(front, left + gl.u * width, top + gl.yOff, gl.r, k * k * 0.65);
+        if (v > 0.34) {
+          const k = (v - 0.34) / 0.66;
+          const isLeft = gl.u < 0.5;
+          const gy = top - (isLeft ? leftPeak : rightPeak) * 0.45 + gl.yOff;
+          drawSparkle(front, left + gl.u * width, gy, gl.r, k * k * 0.72);
         }
       }
+      front.restore();
 
-      // Animated breeze swirl & landing flakes above the composer (only when not in reduced motion)
+      // Animated silky wind-mist ribbon & landing flakes above the composer (clipped clean of pills)
       if (!reduced && top > 90) {
-        // Right-side swirling frost gust
-        const swirlOriginX = right - Math.min(285, width * 0.44);
-        const swirlSpanX = Math.min(235, width * 0.36);
+        front.save();
+        applyPillExclusion(front);
+        const swirlOriginX = right - Math.min(305, width * 0.46);
+        const swirlSpanX = Math.min(255, width * 0.38);
+        drawWindRibbon(front, swirlOriginX, top - 16, swirlSpanX, this.time);
+
         for (const s of this.swirl) {
           s.u = (s.u + s.speed * (0.45 + 0.55 * wind) * dt) % 1;
           const env = s.u < 0.16 ? s.u / 0.16 : s.u > 0.8 ? (1 - s.u) / 0.2 : 1;
@@ -1077,13 +1395,13 @@ class NordicFrostController {
           if (s.u < 0.66) {
             const k = s.u / 0.66;
             sx = swirlOriginX + k * swirlSpanX;
-            sy = top - 16 - Math.sin(k * Math.PI * 0.88) * 34 + Math.cos(k * Math.PI * 2) * 6 + s.spread * 0.7;
+            sy = top - 18 - Math.sin(k * Math.PI * 0.88) * 34 + Math.cos(k * Math.PI * 2) * 6 + s.spread * 0.65;
           } else {
             const k = (s.u - 0.66) / 0.34;
             const ang = -Math.PI * 0.6 + k * Math.PI * 2.1;
             const rad = (20 + s.spread * 0.3) * (1 - k * 0.6);
-            sx = swirlOriginX + swirlSpanX - 8 + Math.cos(ang) * rad * 1.3;
-            sy = top - 44 + Math.sin(ang) * rad * 0.82;
+            sx = swirlOriginX + swirlSpanX - 18 + Math.cos(ang) * rad * 1.3;
+            sy = top - 46 + Math.sin(ang) * rad * 0.82;
           }
           const a = s.alpha * env;
           const sg = front.createRadialGradient(sx, sy, 0, sx, sy, s.r * 1.9);
@@ -1101,7 +1419,8 @@ class NordicFrostController {
           for (const lf of this.landing) {
             lf.progress = (lf.progress + lf.speed * dt) % 1;
             const landX = left + lf.u * width;
-            const landY = top + (lf.u < 0.34 || lf.u > 0.68 ? -peak * 0.42 : 0);
+            const landY =
+              top + (lf.u < 0.38 ? -leftPeak * 0.48 : lf.u > 0.7 ? -rightPeak * 0.48 : 0);
             let px: number;
             let py: number;
             let pa: number;
@@ -1128,6 +1447,7 @@ class NordicFrostController {
             front.fill();
           }
         }
+        front.restore();
       }
     }
   }
