@@ -1,0 +1,15 @@
+{
+  "id": "nordic-frost-christmas",
+  "name": "Nordic Frost",
+  "description": "A midnight winter theme with falling snow, twinkling fairy lights, and frosted composer decorations.",
+  "media": [],
+  "requirements": {
+    "paseo": ">=0.22.4"
+  },
+  "translations": {
+    "zh-CN": {
+      "name": "极夜霜雪",
+      "description": "深蓝极夜主题，附带三层视差飘雪、顶部呼吸闪烁彩灯和输入框霜雪装饰。"
+    }
+  }
+}
