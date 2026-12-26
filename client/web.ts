@@ -33,6 +33,7 @@ interface DomElement {
   textContent: string | null;
   clientWidth: number;
   clientHeight: number;
+  scrollHeight: number;
   children: ArrayLike<DomElement>;
   parentElement: DomElement | null;
   setAttribute(name: string, value: string): void;
@@ -104,6 +105,11 @@ interface DomMouseEvent {
   target: DomElement | null;
 }
 
+interface DomPointerEvent {
+  clientX: number;
+  clientY: number;
+}
+
 interface DomDocument {
   hidden: boolean;
   documentElement: DomElement;
@@ -130,6 +136,7 @@ interface DomWindow {
     display: string;
     visibility: string;
     opacity: string;
+    overflowY: string;
   };
   matchMedia?(query: string): DomMediaQueryList;
   addEventListener(type: string, cb: () => void, options?: { passive?: boolean }): void;
@@ -217,6 +224,33 @@ interface ComposerSnapshot {
   sendCenter: { x: number; y: number } | null;
   isTextComposer: boolean;
   pillRects: DomRect[];
+}
+
+interface UserBubbleSnapshot {
+  rect: DomRect;
+  radius: number;
+  clipTop: number;
+  clipBottom: number;
+  seed: number;
+}
+
+interface CodeBlockSnapshot {
+  rect: DomRect;
+  radius: number;
+  clipTop: number;
+  clipBottom: number;
+}
+
+interface SidebarCrystal {
+  x: number;
+  y: number;
+  r: number;
+  vy: number;
+  swayAmp: number;
+  phase: number;
+  angle: number;
+  vAngle: number;
+  alpha: number;
 }
 
 const BACK_CANVAS_ID = "nfc-frost-composer-canvas";
@@ -657,6 +691,115 @@ function drawWindRibbon(
   drawStrand(3.5, 1.3, 0.14);
 }
 
+function bulbPaletteRgb(kind: Bulb["kind"]): { outer: string; inner: string; core: string } {
+  if (kind === "warm") {
+    return { outer: "255,196,108", inner: "255,228,172", core: "255,236,194" };
+  }
+  if (kind === "ice") {
+    return { outer: "138,214,252", inner: "220,246,255", core: "228,248,255" };
+  }
+  if (kind === "ruby") {
+    return { outer: "228,76,82", inner: "255,158,162", core: "255,196,198" };
+  }
+  return { outer: "94,210,148", inner: "190,252,216", core: "206,255,226" };
+}
+
+// Delicate thin 3D snowcap resting along the top of a user message bubble
+function drawThinBubbleSnow(
+  ctx: DomCtx2D,
+  rect: DomRect,
+  radius: number,
+  seed: number,
+  time: number,
+  reduced: boolean,
+): void {
+  const { left, top, right, width } = rect;
+  const r = clamp(radius, 8, 18);
+  const w = Math.min(width - 10, clamp(width * 0.54, 46, 150));
+  const peak = clamp(3.6 + (seed % 3) * 0.85, 3.6, 5.6);
+  const drip = 8.5 + (seed % 2) * 2.5;
+  const startX = right - w;
+
+  // Soft frosted highlight wrapping the upper edge of the bubble
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(left + r * 0.6, top + 0.6);
+  ctx.lineTo(right - r, top + 0.6);
+  ctx.quadraticCurveTo(right, top + 0.6, right, top + r);
+  const rimGrad = ctx.createLinearGradient(left, top, right, top);
+  rimGrad.addColorStop(0.0, "rgba(190, 226, 248, 0.16)");
+  rimGrad.addColorStop(0.45, "rgba(210, 238, 255, 0.48)");
+  rimGrad.addColorStop(1.0, "rgba(232, 248, 255, 0.68)");
+  ctx.strokeStyle = rimGrad;
+  ctx.lineWidth = 1.25;
+  ctx.stroke();
+  ctx.restore();
+
+  // Right-shoulder delicate snow mound
+  const buildPath = (offsetY: number) => {
+    ctx.beginPath();
+    ctx.moveTo(right + 0.8, top + drip + offsetY);
+    ctx.bezierCurveTo(
+      right + 3.4,
+      top + drip * 0.82 + offsetY,
+      right + 3.8,
+      top + 2 + offsetY,
+      right + 2.2,
+      top - peak * 0.45 + offsetY,
+    );
+    ctx.bezierCurveTo(
+      right + 0.6,
+      top - peak * 0.96 + offsetY,
+      right - w * 0.18,
+      top - peak * 1.05 + offsetY,
+      right - w * 0.36,
+      top - peak * 0.62 + offsetY,
+    );
+    ctx.bezierCurveTo(
+      right - w * 0.56,
+      top - peak * 0.25 + offsetY,
+      right - w * 0.72,
+      top - peak * 0.68 + offsetY,
+      startX,
+      top + 0.2 + offsetY,
+    );
+    ctx.quadraticCurveTo(startX - 1.5, top + 1.8 + offsetY, startX + 3, top + 2.2 + offsetY);
+    ctx.bezierCurveTo(
+      startX + w * 0.28,
+      top + 3.2 + offsetY,
+      right - w * 0.32,
+      top + 1.8 + offsetY,
+      right - 5,
+      top + 4.4 + offsetY,
+    );
+    ctx.quadraticCurveTo(right - 1, top + drip * 0.62 + offsetY, right + 0.8, top + drip + offsetY);
+    ctx.closePath();
+  };
+
+  ctx.save();
+  buildPath(1.5);
+  ctx.fillStyle = "rgba(4, 10, 18, 0.38)";
+  ctx.fill();
+  ctx.restore();
+
+  const grad = ctx.createLinearGradient(0, top - peak, 0, top + 6);
+  grad.addColorStop(0.0, "rgba(250, 253, 255, 0.96)");
+  grad.addColorStop(0.48, "rgba(224, 240, 250, 0.94)");
+  grad.addColorStop(1.0, "rgba(150, 190, 218, 0.88)");
+  ctx.save();
+  buildPath(0);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
+
+  // Gentle single sparkle glint on the bubble crest
+  const glintVal = reduced ? 0.45 : Math.sin(time * 1.15 + seed * 1.7);
+  if (glintVal > 0.62) {
+    const k = (glintVal - 0.62) / 0.38;
+    drawSparkle(ctx, right - w * 0.24, top - peak * 0.52, 3.4, k * k * 0.58);
+  }
+}
+
 class NordicFrostController {
   private settings: EffectsSettings;
   private running = false;
@@ -684,21 +827,91 @@ class NordicFrostController {
   private bulbs: Bulb[] = [];
   private lastBulbLayoutKey = "";
   private codeRects: DomRect[] = [];
+  private codeBlocks: CodeBlockSnapshot[] = [];
   private composers: ComposerSnapshot[] = [];
+  private userBubbles: UserBubbleSnapshot[] = [];
+  private activeSidebarRect: DomRect | null = null;
+  private sidebarCrystals: SidebarCrystal[] = [];
+  private scrollPending = false;
+  private pointerX = -9999;
+  private pointerY = -9999;
+  private pointerVx = 0;
+  private pointerVy = 0;
+  private lastPointerTs = 0;
+  private lastBrushPuffTs = 0;
+  private lastTypeShakeTs = 0;
+  private lastScrollShakeTs = 0;
+  private idleStartTs = Date.now();
 
   private readonly onResize = () => this.resize();
-  private readonly onScroll = () => this.scanDom();
+  private readonly onScroll = () => {
+    const win = g.window;
+    if (!win || this.scrollPending) return;
+    this.scrollPending = true;
+    win.requestAnimationFrame(() => {
+      this.scrollPending = false;
+      this.scanDom();
+      const now = Date.now();
+      if (this.settings.userBubbleSnowEnabled && !this.shouldReduceMotion() && now - this.lastScrollShakeTs > 180) {
+        this.lastScrollShakeTs = now;
+        this.idleStartTs = now;
+        for (let i = 0; i < Math.min(2, this.userBubbles.length); i++) {
+          const b = this.userBubbles[i];
+          if (b.rect.top > b.clipTop + 12 && b.rect.top < b.clipBottom - 12) {
+            this.spawnPowder(b.rect.right - rand(10, Math.min(60, b.rect.width * 0.5)), b.rect.top, 2);
+          }
+        }
+      }
+    });
+  };
+  private readonly onPointerMove = (ev: never) => {
+    if (!this.settings.enabled || !this.settings.pointerWindEnabled || this.shouldReduceMotion()) return;
+    const e = ev as unknown as DomPointerEvent;
+    const now = Date.now();
+    if (this.lastPointerTs > 0) {
+      const dtMs = Math.max(8, now - this.lastPointerTs);
+      const dx = e.clientX - this.pointerX;
+      const dy = e.clientY - this.pointerY;
+      this.pointerVx = clamp((dx / dtMs) * 16, -28, 28);
+      this.pointerVy = clamp((dy / dtMs) * 16, -22, 22);
+      const speed = Math.hypot(dx, dy);
+      if (speed > 4 && now - this.lastBrushPuffTs > 72) {
+        this.checkBrushSnow(e.clientX, e.clientY, this.pointerVx, this.pointerVy, now);
+      }
+    }
+    this.pointerX = e.clientX;
+    this.pointerY = e.clientY;
+    this.lastPointerTs = now;
+  };
   private readonly onMediaChange = () => {
     this.systemReducedMotion = this.mediaQuery?.matches === true;
   };
   private readonly onKeyDown = (ev: never) => {
-    if (!this.settings.enabled || !this.settings.sendFlurryEnabled) return;
-    if (this.shouldReduceMotion()) return;
+    if (!this.settings.enabled || this.shouldReduceMotion()) return;
     const e = ev as unknown as DomKeyEvent;
-    if (e.key !== "Enter" || e.shiftKey || e.isComposing) return;
     const root = e.target?.closest('[data-testid="message-input-root"]');
-    if (root) {
-      this.triggerFlurryForElement(root);
+    if (!root) return;
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      this.idleStartTs = Date.now();
+      if (this.settings.sendFlurryEnabled) {
+        this.triggerFlurryForElement(root);
+      }
+      return;
+    }
+    // Gentle powdery snow shake while typing
+    const now = Date.now();
+    if (this.settings.composerFrostEnabled && (e.key.length === 1 || e.key === "Backspace") && now - this.lastTypeShakeTs > 130) {
+      this.lastTypeShakeTs = now;
+      const win = g.window;
+      if (!win) return;
+      const card = this.findComposerCard(root, win) ?? root;
+      const rect = card.getBoundingClientRect();
+      if (rect.width > 120) {
+        const dropX = Math.random() > 0.35
+          ? rand(rect.left + 8, rect.left + Math.min(180, rect.width * 0.35))
+          : rand(rect.right - Math.min(140, rect.width * 0.28), rect.right - 8);
+        this.spawnPowder(dropX, rect.top + 1, 1 + (Math.random() > 0.6 ? 1 : 0));
+      }
     }
   };
   private readonly onClick = (ev: never) => {
@@ -768,6 +981,37 @@ class NordicFrostController {
       phase: rand(0, Math.PI * 2),
       r: rand(1.4, 2.6),
     }));
+
+    this.sidebarCrystals = Array.from({ length: 2 }, (_, idx) => ({
+      x: idx === 0 ? 78 : 212,
+      y: idx === 0 ? 580 : 760,
+      r: idx === 0 ? 15.5 : 12.5,
+      vy: idx === 0 ? 11 : 8.5,
+      swayAmp: idx === 0 ? 14 : 11,
+      phase: idx * 2.4,
+      angle: rand(0, Math.PI * 2),
+      vAngle: idx === 0 ? 0.14 : -0.11,
+      alpha: idx === 0 ? 0.34 : 0.26,
+    }));
+  }
+
+  private spawnPowder(x: number, y: number, count: number): void {
+    for (let i = 0; i < count; i++) {
+      this.burst.push({
+        x: x + rand(-6, 6),
+        y: y + rand(-2, 2),
+        vx: rand(-14, 18),
+        vy: rand(10, 34),
+        life: 0,
+        maxLife: rand(0.7, 1.25),
+        r: rand(1.1, 2.0),
+        crystal: false,
+        angle: 0,
+      });
+    }
+    if (this.burst.length > 220) {
+      this.burst.splice(0, this.burst.length - 220);
+    }
   }
 
   private rebuildBulbs(): void {
@@ -905,7 +1149,8 @@ class NordicFrostController {
     this.scanDom();
 
     win.addEventListener("resize", this.onResize, { passive: true });
-    win.addEventListener("scroll", this.onScroll, { passive: true });
+    doc.addEventListener("scroll", this.onScroll, { capture: true, passive: true });
+    doc.addEventListener("pointermove", this.onPointerMove, { passive: true });
     doc.addEventListener("keydown", this.onKeyDown, { capture: true });
     doc.addEventListener("click", this.onClick, { capture: true });
 
@@ -947,9 +1192,10 @@ class NordicFrostController {
     }
     if (win) {
       win.removeEventListener("resize", this.onResize);
-      win.removeEventListener("scroll", this.onScroll);
     }
     if (doc) {
+      doc.removeEventListener("scroll", this.onScroll, { capture: true });
+      doc.removeEventListener("pointermove", this.onPointerMove);
       doc.removeEventListener("keydown", this.onKeyDown, { capture: true });
       doc.removeEventListener("click", this.onClick, { capture: true });
     }
@@ -971,7 +1217,12 @@ class NordicFrostController {
     this.styleEl = null;
     this.burst = [];
     this.composers = [];
+    this.userBubbles = [];
     this.codeRects = [];
+    this.codeBlocks = [];
+    this.activeSidebarRect = null;
+    this.pointerVx = 0;
+    this.pointerVy = 0;
     this.lastBulbLayoutKey = "";
   }
 
@@ -1041,12 +1292,70 @@ class NordicFrostController {
     this.rebuildBulbs();
   }
 
-  private findComposerCard(root: DomElement, win: DomWindow): DomElement | null {
+  private checkBrushSnow(x: number, y: number, vx: number, vy: number, now: number): void {
+    const pushBurst = (count: number, bx: number, by: number) => {
+      this.lastBrushPuffTs = now;
+      for (let i = 0; i < count; i++) {
+        this.burst.push({
+          x: bx + rand(-10, 10),
+          y: by + rand(-4, 4),
+          vx: vx * rand(2.2, 4.4) + rand(-24, 24),
+          vy: vy * rand(1.4, 2.8) + rand(-56, -18),
+          life: 0,
+          maxLife: rand(0.65, 1.35),
+          r: rand(1.2, 2.5),
+          crystal: i === 0 && Math.random() > 0.5,
+          angle: rand(0, Math.PI * 2),
+        });
+      }
+      if (this.burst.length > 220) {
+        this.burst.splice(0, this.burst.length - 220);
+      }
+    };
+
+    // Brush over composer snowcap
+    if (this.settings.composerFrostEnabled) {
+      for (const c of this.composers) {
+        if (x >= c.rect.left - 16 && x <= c.rect.right + 16 && y >= c.rect.top - 22 && y <= c.rect.top + 16) {
+          pushBurst(4, x, c.rect.top - 2);
+          return;
+        }
+      }
+    }
+
+    // Brush over visible user message bubble snowcaps
+    if (this.settings.userBubbleSnowEnabled) {
+      for (const b of this.userBubbles) {
+        if (y < b.clipTop || y > b.clipBottom) continue;
+        if (x >= b.rect.left - 6 && x <= b.rect.right + 6 && y >= b.rect.top - 10 && y <= b.rect.top + 10) {
+          pushBurst(3, x, b.rect.top);
+          return;
+        }
+      }
+    }
+
+    // Brush over top fairy lights
+    if (this.settings.fairyLightsEnabled && y <= 54) {
+      for (const bulb of this.bulbs) {
+        if (Math.hypot(x - bulb.x, y - (bulb.y + bulb.hang)) < 24) {
+          pushBurst(3, bulb.x, bulb.y + 1);
+          return;
+        }
+      }
+    }
+  }
+
+  private findRoundedCard(
+    root: DomElement,
+    win: DomWindow,
+    minW: number,
+    minH: number,
+  ): DomElement | null {
     const inspect = (el: DomElement): { el: DomElement; area: number; radius: number } | null => {
       const st = win.getComputedStyle(el);
       if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) < 0.1) return null;
       const rect = el.getBoundingClientRect();
-      if (rect.width < 180 || rect.height < 42 || rect.bottom < 0 || rect.top > this.height) return null;
+      if (rect.width < minW || rect.height < minH || rect.bottom < 0 || rect.top > this.height) return null;
       const radius = parseFloat(st.borderTopLeftRadius) || 0;
       const bg = parseRgb(st.backgroundColor);
       if (radius >= 8 && bg && bg[3] > 0.2) {
@@ -1071,6 +1380,25 @@ class NordicFrostController {
     return best ? (best as { el: DomElement }).el : root;
   }
 
+  private findComposerCard(root: DomElement, win: DomWindow): DomElement | null {
+    return this.findRoundedCard(root, win, 180, 42);
+  }
+
+  private findScrollClipBounds(el: DomElement, win: DomWindow): { top: number; bottom: number } {
+    let cur = el.parentElement;
+    while (cur && cur.tagName !== "BODY" && cur.tagName !== "HTML") {
+      const st = win.getComputedStyle(cur);
+      if ((st.overflowY === "auto" || st.overflowY === "scroll" || st.overflowY === "hidden") && cur.clientHeight > 120) {
+        const r = cur.getBoundingClientRect();
+        if (r.height > 120 && r.bottom > 80) {
+          return { top: Math.max(66, r.top), bottom: Math.min(this.height - 16, r.bottom) };
+        }
+      }
+      cur = cur.parentElement;
+    }
+    return { top: 68, bottom: this.height - 20 };
+  }
+
   private detectThemeActive(doc: DomDocument, win: DomWindow): boolean {
     const candidates: (DomElement | null)[] = [doc.body, doc.documentElement];
     if (doc.body && doc.body.children.length > 0) {
@@ -1093,19 +1421,34 @@ class NordicFrostController {
 
     this.themeActive = this.detectThemeActive(doc, win);
 
-    // Code block rects for gentle readability dimming
+    // Code block rects for gentle readability dimming & top frost highlights
     const codeRects: DomRect[] = [];
-    if (this.settings.protectCodeArea) {
+    const codeBlocks: CodeBlockSnapshot[] = [];
+    if (this.settings.protectCodeArea || this.settings.codeBlockFrostEnabled) {
       const nodes = doc.querySelectorAll('pre, [data-testid="assistant-message"] pre');
       const count = Math.min(nodes.length, 40);
       for (let i = 0; i < count; i++) {
-        const r = nodes[i].getBoundingClientRect();
+        const el = nodes[i];
+        const r = el.getBoundingClientRect();
         if (r.width > 40 && r.height > 20 && r.bottom > 0 && r.top < this.height) {
-          codeRects.push(r);
+          if (this.settings.protectCodeArea) {
+            codeRects.push(r);
+          }
+          if (this.settings.codeBlockFrostEnabled && r.width > 120 && r.height > 28) {
+            const bounds = this.findScrollClipBounds(el, win);
+            const st = win.getComputedStyle(el);
+            codeBlocks.push({
+              rect: r,
+              radius: clamp(parseFloat(st.borderTopLeftRadius) || 8, 4, 14),
+              clipTop: bounds.top,
+              clipBottom: bounds.bottom,
+            });
+          }
         }
       }
     }
     this.codeRects = codeRects;
+    this.codeBlocks = codeBlocks;
 
     // Visible message composers
     const found: ComposerSnapshot[] = [];
@@ -1156,6 +1499,73 @@ class NordicFrostController {
       });
     }
     this.composers = found;
+
+    // Visible user message bubbles for delicate top snowcaps
+    const bubbles: UserBubbleSnapshot[] = [];
+    if (this.settings.userBubbleSnowEnabled) {
+      const msgNodes = doc.querySelectorAll('[data-testid="user-message"]');
+      const count = Math.min(msgNodes.length, 30);
+      for (let i = 0; i < count; i++) {
+        const node = msgNodes[i];
+        const card = this.findRoundedCard(node, win, 56, 26);
+        if (!card) continue;
+        const st = win.getComputedStyle(card);
+        if (st.display === "none" || st.visibility === "hidden" || Number(st.opacity) < 0.1) continue;
+        const rect = card.getBoundingClientRect();
+        if (rect.width < 56 || rect.height < 26 || rect.height > 420) continue;
+        const bounds = this.findScrollClipBounds(card, win);
+        let clipBottom = bounds.bottom;
+        for (const c of found) {
+          if (rect.right > c.rect.left - 10 && rect.left < c.rect.right + 10) {
+            let safeBottom = c.rect.top - 4;
+            for (const p of c.pillRects) {
+              safeBottom = Math.min(safeBottom, p.top - 6);
+            }
+            clipBottom = Math.min(clipBottom, safeBottom);
+          }
+        }
+        if (rect.top < bounds.top + 8 || rect.top > clipBottom - 6) continue;
+        const seed = Math.abs(Math.round(rect.width * 7 + i * 13)) % 17;
+        bubbles.push({
+          rect,
+          radius: clamp(parseFloat(st.borderTopLeftRadius) || 12, 8, 18),
+          clipTop: bounds.top,
+          clipBottom,
+          seed,
+        });
+      }
+    }
+    this.userBubbles = bubbles;
+
+    // Active sidebar row for subtle frosted rim sheen
+    let activeSidebar: DomRect | null = null;
+    if (this.settings.sidebarSnowEnabled) {
+      const activeCandidates = doc.querySelectorAll('[aria-current="page"], [aria-selected="true"]');
+      for (let i = 0; i < activeCandidates.length; i++) {
+        const r = activeCandidates[i].getBoundingClientRect();
+        if (r.left < 40 && r.width > 140 && r.width < 360 && r.height >= 24 && r.height <= 48 && r.top > 36 && r.bottom < this.height - 40) {
+          activeSidebar = r;
+          break;
+        }
+      }
+      if (!activeSidebar) {
+        const rowEls = doc.querySelectorAll('a, [role="button"], button');
+        for (let i = 0; i < rowEls.length; i++) {
+          const el = rowEls[i];
+          const r = el.getBoundingClientRect();
+          if (r.left > 32 || r.width < 180 || r.width > 340 || r.height < 26 || r.height > 46 || r.top < 50 || r.bottom > this.height - 60) {
+            continue;
+          }
+          const rgb = parseRgb(win.getComputedStyle(el).backgroundColor);
+          // Nordic Frost sidebarSelected (#1e2e42) or brighter highlight tint
+          if (rgb && rgb[3] > 0.35 && rgb[0] >= 22 && rgb[2] >= 48 && rgb[2] > rgb[0] + 14) {
+            activeSidebar = r;
+            break;
+          }
+        }
+      }
+    }
+    this.activeSidebarRect = activeSidebar;
   }
 
   private readabilityDim(x: number, y: number): number {
@@ -1193,15 +1603,35 @@ class NordicFrostController {
     const dt = this.lastTs === 0 ? 0.016 : Math.min(0.05, (now - this.lastTs) / 1000);
     this.lastTs = now;
     const reduced = this.shouldReduceMotion();
-    if (!reduced) this.time += dt;
+    if (!reduced) {
+      this.time += dt;
+      // Gently decay cursor breeze velocity between pointer events
+      const decay = Math.pow(0.08, dt);
+      this.pointerVx *= decay;
+      this.pointerVy *= decay;
+    }
 
     back.clearRect(0, 0, this.width, this.height);
     front.clearRect(0, 0, this.width, this.height);
 
     if (!this.shouldDisplay()) return;
 
-    // Update live composer rects quickly every frame? Scan timer refreshes every 380ms,
-    // which is gentle and fast; when user types/resizes, scroll/mutation listener refreshes immediately.
+    if (this.settings.bottomDriftEnabled) {
+      this.drawBottomEdgeDrift(front, reduced);
+    }
+
+    if (this.settings.sidebarSnowEnabled) {
+      this.drawSidebarAtmosphere(front, dt, reduced);
+    }
+
+    if (this.settings.codeBlockFrostEnabled) {
+      this.drawCodeBlockFrost(front);
+    }
+
+    if (this.settings.userBubbleSnowEnabled) {
+      this.drawUserBubbleSnow(front, reduced);
+    }
+
     if (this.settings.composerFrostEnabled) {
       this.drawComposerDecorations(back, front, dt, reduced);
     }
@@ -1219,6 +1649,148 @@ class NordicFrostController {
     }
   }
 
+  private drawBottomEdgeDrift(ctx: DomCtx2D, reduced: boolean): void {
+    const w = this.width;
+    const h = this.height;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, h + 2);
+    ctx.lineTo(0, h - 5);
+    const segs = 12;
+    for (let i = 1; i <= segs; i++) {
+      const u = i / segs;
+      const x = u * w;
+      // Keep shallower beneath bottom-left sidebar icons (x < 320)
+      const baseH = x < 320 ? 3.2 : 5.6;
+      const wave = Math.sin(u * Math.PI * 5.2 + 0.6) * 2.2 + Math.cos(u * Math.PI * 9.0) * 1.1;
+      const y = h - Math.max(2.0, baseH + wave);
+      const prevX = ((i - 0.5) / segs) * w;
+      const prevY = h - Math.max(2.0, baseH + Math.sin(((i - 0.5) / segs) * Math.PI * 5.2 + 0.6) * 2.2);
+      ctx.quadraticCurveTo(prevX, prevY, x, y);
+    }
+    ctx.lineTo(w, h + 2);
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(0, h - 10, 0, h);
+    grad.addColorStop(0.0, "rgba(232, 245, 252, 0.42)");
+    grad.addColorStop(0.55, "rgba(182, 214, 236, 0.28)");
+    grad.addColorStop(1.0, "rgba(128, 168, 200, 0.16)");
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Subtle crisp icy rim sheen along the drift crest
+    ctx.strokeStyle = "rgba(238, 249, 255, 0.36)";
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+    ctx.restore();
+
+    if (!reduced) {
+      const gx = w * (0.58 + 0.18 * Math.sin(this.time * 0.4));
+      const gv = Math.sin(this.time * 1.4);
+      if (gv > 0.5) {
+        drawSparkle(ctx, gx, h - 5, 3.2, ((gv - 0.5) / 0.5) * 0.42);
+      }
+    }
+  }
+
+  private drawSidebarAtmosphere(ctx: DomCtx2D, dt: number, reduced: boolean): void {
+    // Faint frosted rim on the active sidebar workspace row
+    if (this.activeSidebarRect) {
+      const r = this.activeSidebarRect;
+      ctx.save();
+      roundedRectPath(ctx, r.left, r.top, r.width, r.height, 7);
+      const rg = ctx.createLinearGradient(r.left, r.top, r.right, r.bottom);
+      rg.addColorStop(0, "rgba(218, 242, 255, 0.48)");
+      rg.addColorStop(0.4, "rgba(170, 214, 240, 0.18)");
+      rg.addColorStop(1, "rgba(195, 230, 252, 0.28)");
+      ctx.strokeStyle = rg;
+      ctx.lineWidth = 1.05;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Gentle slow-drifting feathered crystals in the quiet empty lower half of the sidebar
+    if (this.height < 640 || !this.settings.snowEnabled) return;
+    const lowerTop = Math.round(this.height * 0.54);
+    const lowerBot = this.height - 76;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, lowerTop, 312, Math.max(0, lowerBot - lowerTop));
+    ctx.clip();
+    for (const c of this.sidebarCrystals) {
+      if (!reduced) {
+        c.y += c.vy * dt;
+        c.angle += c.vAngle * dt;
+        if (c.y > lowerBot + c.r + 6) {
+          c.y = lowerTop - c.r - 4;
+          c.x = rand(46, 268);
+        }
+      }
+      const x = c.x + Math.sin(this.time * 0.35 + c.phase) * c.swayAmp;
+      drawFeatheredSnowflake(ctx, x, c.y, c.r, c.alpha);
+    }
+    ctx.restore();
+  }
+
+  private drawCodeBlockFrost(ctx: DomCtx2D): void {
+    for (const cb of this.codeBlocks) {
+      const { left, top, right, width } = cb.rect;
+      if (top < cb.clipTop + 4 || top > cb.clipBottom - 8) continue;
+      const rad = Math.min(cb.radius, width * 0.2);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, cb.clipTop, this.width, Math.max(0, cb.clipBottom - cb.clipTop));
+      ctx.clip();
+
+      // Delicate frosted highlight along top edge only (zero touch on code text)
+      ctx.beginPath();
+      ctx.moveTo(left + 2, top + rad);
+      ctx.quadraticCurveTo(left + 2, top + 0.5, left + rad, top + 0.5);
+      ctx.lineTo(right - rad, top + 0.5);
+      ctx.quadraticCurveTo(right - 2, top + 0.5, right - 2, top + rad);
+      const rg = ctx.createLinearGradient(left, top, right, top);
+      rg.addColorStop(0.0, "rgba(222, 244, 255, 0.58)");
+      rg.addColorStop(0.3, "rgba(186, 224, 248, 0.24)");
+      rg.addColorStop(0.7, "rgba(186, 224, 248, 0.22)");
+      rg.addColorStop(1.0, "rgba(222, 244, 255, 0.54)");
+      ctx.strokeStyle = rg;
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+
+      // Tiny corner micro-snow caps perched on top-left and top-right corners
+      const capW = clamp(width * 0.09, 22, 46);
+      const drawCap = (cx: number, dir: 1 | -1) => {
+        const g = ctx.createLinearGradient(0, top - 3.2, 0, top + 2.5);
+        g.addColorStop(0, "rgba(248, 253, 255, 0.90)");
+        g.addColorStop(1, "rgba(164, 204, 232, 0.72)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(cx, top + 2.8);
+        ctx.quadraticCurveTo(cx - dir * 2.2, top - 1.2, cx + dir * 4, top - 2.6);
+        ctx.quadraticCurveTo(cx + dir * capW * 0.52, top - 3.6, cx + dir * capW, top + 0.4);
+        ctx.quadraticCurveTo(cx + dir * capW * 0.5, top + 1.8, cx, top + 2.8);
+        ctx.closePath();
+        ctx.fill();
+      };
+      drawCap(left + 1, 1);
+      drawCap(right - 1, -1);
+
+      ctx.restore();
+    }
+  }
+
+  private drawUserBubbleSnow(ctx: DomCtx2D, reduced: boolean): void {
+    for (const b of this.userBubbles) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, b.clipTop, this.width, Math.max(0, b.clipBottom - b.clipTop));
+      ctx.clip();
+      drawThinBubbleSnow(ctx, b.rect, b.radius, b.seed, this.time, reduced);
+      ctx.restore();
+    }
+  }
+
   private drawComposerDecorations(back: DomCtx2D, front: DomCtx2D, dt: number, reduced: boolean): void {
     const wind = this.getWindMultiplier();
 
@@ -1227,11 +1799,15 @@ class NordicFrostController {
       const { left, top, right, width, height } = c.rect;
       const r = c.radius;
 
+      // Subtle idle snow buildup multiplier (0.90 -> 1.06 over ~25s idle, strictly capped by pill gap)
+      const idleSec = Math.min(25, Math.max(0, (Date.now() - this.idleStartTs) / 1000));
+      const idleScale = reduced ? 1 : 0.90 + 0.16 * (idleSec / 25);
+
       // Compute safe upward snowcap rise independently for left/right mounds so pills above stay 100% clear
       const leftMoundW = clamp(width * 0.39, 100, 290);
       const rightMoundW = clamp(width * 0.30, 82, 235);
-      const fullLeftPeak = clamp(height * 0.145, 11, 17);
-      const fullRightPeak = clamp(height * 0.15, 12, 18);
+      const fullLeftPeak = clamp(height * 0.145 * idleScale, 11, 18);
+      const fullRightPeak = clamp(height * 0.15 * idleScale, 12, 19);
 
       let leftMaxRise = fullLeftPeak;
       let rightMaxRise = fullRightPeak;
@@ -1455,11 +2031,25 @@ class NordicFrostController {
   private drawSnowfall(ctx: DomCtx2D, dt: number): void {
     const ratio = this.getDensityRatio();
     const wind = this.getWindMultiplier();
+    const usePointer = this.settings.pointerWindEnabled && Math.hypot(this.pointerVx, this.pointerVy) > 0.35;
+    const useLit = this.settings.fairyLightsEnabled && this.settings.litSnowEnabled && this.bulbs.length > 0;
 
     for (let i = 0; i < this.flakes.length; i++) {
       const f = this.flakes[i];
-      f.y += f.vy * dt;
-      f.x += (f.vx * wind + Math.cos(this.time * f.swayFreq + f.phase) * f.swayAmp) * dt;
+      let pushX = 0;
+      let pushY = 0;
+      if (usePointer) {
+        const dx = f.x - this.pointerX;
+        const dy = f.y - this.pointerY;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 118 && dist > 1) {
+          const influence = (1 - dist / 118) ** 2;
+          pushX = this.pointerVx * 9.5 * influence + (dx / dist) * 28 * influence;
+          pushY = this.pointerVy * 6.0 * influence + (dy / dist) * 16 * influence;
+        }
+      }
+      f.y += (f.vy + pushY) * dt;
+      f.x += (f.vx * wind + pushX + Math.cos(this.time * f.swayFreq + f.phase) * f.swayAmp) * dt;
       f.angle += f.vAngle * dt;
       if (f.y > this.height + 16) {
         f.y = -14;
@@ -1472,6 +2062,39 @@ class NordicFrostController {
 
       const a = f.alpha * this.readabilityDim(f.x, f.y);
       if (a <= 0.02) continue;
+
+      // Colored backlight halo when snowflakes drift near glowing top fairy-light bulbs
+      if (useLit && f.y < 120) {
+        let bestDist = 72;
+        let bestBulb: Bulb | null = null;
+        for (const b of this.bulbs) {
+          const d = Math.hypot(f.x - b.x, f.y - (b.y + b.hang));
+          if (d < bestDist) {
+            bestDist = d;
+            bestBulb = b;
+          }
+        }
+        if (bestBulb) {
+          const proximity = (1 - bestDist / 72) ** 2;
+          const wave = 0.5 + 0.5 * Math.sin(this.time * bestBulb.speed + bestBulb.phase);
+          const litAlpha = proximity * (0.28 + 0.54 * wave) * Math.min(1, a + 0.25);
+          if (litAlpha > 0.03) {
+            const pal = bulbPaletteRgb(bestBulb.kind);
+            const lr = Math.max(f.r * 2.8, 7.5);
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+            const lg = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, lr);
+            lg.addColorStop(0, `rgba(${pal.inner}, ${litAlpha * 0.72})`);
+            lg.addColorStop(0.5, `rgba(${pal.outer}, ${litAlpha * 0.34})`);
+            lg.addColorStop(1, `rgba(${pal.outer}, 0)`);
+            ctx.fillStyle = lg;
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, lr, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      }
 
       if (f.layer === 2) {
         drawCrystal(ctx, f.x, f.y, f.r, f.angle, a);
@@ -1516,8 +2139,27 @@ class NordicFrostController {
     ctx.stroke();
     ctx.restore();
 
-    // Sockets, glass bulbs, and twinkling additive halos
-    for (const b of this.bulbs) {
+    // Delicate frosted dusting along the catenary wire
+    if (this.settings.litSnowEnabled) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(226, 244, 255, 0.34)";
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      for (let s = 0; s <= steps; s++) {
+        const u = s / steps;
+        const x = startX + u * span;
+        const y = 3.2 + Math.sin(((u * arcs) % 1) * Math.PI) * amp;
+        if (s === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Sockets, tiny snow puffs, glass bulbs, and twinkling additive halos
+    for (let idx = 0; idx < this.bulbs.length; idx++) {
+      const b = this.bulbs[idx];
       const bx = b.x;
       const by = b.y + b.hang;
 
@@ -1534,32 +2176,32 @@ class NordicFrostController {
       ctx.beginPath();
       ctx.ellipse(bx, by - 2.6, 2.2, 1.5, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Tiny 3D snow dab perched on top of the bulb socket & wire knot
+      if (this.settings.litSnowEnabled) {
+        const sg = ctx.createLinearGradient(0, b.y - 3, 0, b.y + 2);
+        sg.addColorStop(0, "rgba(250, 253, 255, 0.95)");
+        sg.addColorStop(1, "rgba(176, 212, 236, 0.85)");
+        ctx.fillStyle = sg;
+        ctx.beginPath();
+        ctx.ellipse(bx + (idx % 2 === 0 ? -0.4 : 0.4), b.y - 0.8, 3.6, 1.75, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(236, 248, 255, 0.90)";
+        ctx.beginPath();
+        ctx.ellipse(bx, by - 3.9, 2.6, 1.25, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
 
       const wave = reduced ? 0.68 : 0.5 + 0.5 * Math.sin(this.time * b.speed + b.phase);
       const glowAlpha = 0.14 + 0.46 * wave * wave;
       const coreAlpha = 0.55 + 0.45 * wave;
 
-      let haloOuter: string;
-      let haloInner: string;
-      let coreColor: string;
-      if (b.kind === "warm") {
-        haloOuter = "255,196,108";
-        haloInner = "255,228,172";
-        coreColor = `rgba(255, 236, 194, ${coreAlpha})`;
-      } else if (b.kind === "ice") {
-        haloOuter = "138,214,252";
-        haloInner = "220,246,255";
-        coreColor = `rgba(228, 248, 255, ${coreAlpha})`;
-      } else if (b.kind === "ruby") {
-        haloOuter = "228,76,82";
-        haloInner = "255,158,162";
-        coreColor = `rgba(255, 196, 198, ${coreAlpha})`;
-      } else {
-        haloOuter = "94,210,148";
-        haloInner = "190,252,216";
-        coreColor = `rgba(206, 255, 226, ${coreAlpha})`;
-      }
+      const pal = bulbPaletteRgb(b.kind);
+      const haloOuter = pal.outer;
+      const haloInner = pal.inner;
+      const coreColor = `rgba(${pal.core}, ${coreAlpha})`;
 
       // Soft additive radial halo
       ctx.save();

@@ -187,6 +187,48 @@ export function NordicFrostSettingsScreen({ theme, layout }: PluginSurfaceProps)
             disabled={!values.enabled}
             onValueChange={(sendFlurryEnabled) => commit({ sendFlurryEnabled })}
           />
+          <SettingsSwitch
+            label={t("userBubbleSnowLabel")}
+            hint={t("userBubbleSnowHint")}
+            value={values.userBubbleSnowEnabled}
+            disabled={!values.enabled}
+            onValueChange={(userBubbleSnowEnabled) => commit({ userBubbleSnowEnabled })}
+          />
+          <SettingsSwitch
+            label={t("litSnowLabel")}
+            hint={t("litSnowHint")}
+            value={values.litSnowEnabled}
+            disabled={!values.enabled}
+            onValueChange={(litSnowEnabled) => commit({ litSnowEnabled })}
+          />
+          <SettingsSwitch
+            label={t("pointerWindLabel")}
+            hint={t("pointerWindHint")}
+            value={values.pointerWindEnabled}
+            disabled={!values.enabled}
+            onValueChange={(pointerWindEnabled) => commit({ pointerWindEnabled })}
+          />
+          <SettingsSwitch
+            label={t("bottomDriftLabel")}
+            hint={t("bottomDriftHint")}
+            value={values.bottomDriftEnabled}
+            disabled={!values.enabled}
+            onValueChange={(bottomDriftEnabled) => commit({ bottomDriftEnabled })}
+          />
+          <SettingsSwitch
+            label={t("codeBlockFrostLabel")}
+            hint={t("codeBlockFrostHint")}
+            value={values.codeBlockFrostEnabled}
+            disabled={!values.enabled}
+            onValueChange={(codeBlockFrostEnabled) => commit({ codeBlockFrostEnabled })}
+          />
+          <SettingsSwitch
+            label={t("sidebarSnowLabel")}
+            hint={t("sidebarSnowHint")}
+            value={values.sidebarSnowEnabled}
+            disabled={!values.enabled}
+            onValueChange={(sidebarSnowEnabled) => commit({ sidebarSnowEnabled })}
+          />
         </SettingsCard>
       </SettingsSection>
 
